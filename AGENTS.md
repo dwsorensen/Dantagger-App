@@ -32,6 +32,23 @@ signals are the library's. Remote: `origin` =
   `icon.png` and the GUI third-party code filtered from Dantagger `main`
   (19 commits); the app builds against the installed library; the self-test
   passes (34 steps).
+- 2026-12-09: Countrate: "Remove the "accidental" number under the
+  coincidence number. Replace it with text (as large as the main countrate)
+  that is heralding efficiency: It's coincidence rate / (sqrt(countrate 1 *
+  countrate 2)). Also let me change the averaging window for the displayed
+  countrates - put that control up there. Default 1s. Rebuild and push".
+  Done: coincidence tiles show "heralding efficiency" (small caption) and
+  the percentage in the big number font (the geometric mean of the
+  channels' rates for 3-4 channels; same window as the rates); an "average
+  over" combo above the tiles (0.2-60 s, default 1 s, saved in the session
+  as `avg_window_s`; 61 s of snapshots are kept so a new window applies at
+  once; not shown for a file source). The accidental estimate stays in the
+  metrics, CSV and self-test; CSV and metrics add the heralding efficiency
+  (`coinc_heralding`, `coinc_heralding1s`). The metric names `rate1s` /
+  `coinc_rate1s` are the window's rate (1 s by default). Cousine (the number
+  font) has no Greek, so no "η". Self-test 34 steps PASS (new checks:
+  default window, heralding = formula, ~8.9 % for 1+2). Branch
+  `countrate-heralding`, merged into `main`, pushed, installed.
 - 2026-12-09: Countrate: "when I'm in a countrate measurement and I start a
   coincidence channel it plots in its own plot below the countrate plot
   (same x axis)". Done: two ImPlot subplots with linked x (channels 60 %,
@@ -148,3 +165,6 @@ signals are the library's. Remote: `origin` =
   rates, same time axis (user request); installed, merged into `main`
   and pushed. On the lab PC
   `build.py` needs `/usr/bin/python3.10` (the default `python3` is too old).
+- 2026-12-09: Countrate heralding efficiency on coincidence tiles (instead
+  of the accidental estimate) and an averaging-window choice for the tiles
+  (default 1 s); user request; merged into `main`, pushed, installed.
