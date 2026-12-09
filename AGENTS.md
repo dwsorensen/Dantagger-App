@@ -32,6 +32,14 @@ signals are the library's. Remote: `origin` =
   `icon.png` and the GUI third-party code filtered from Dantagger `main`
   (19 commits); the app builds against the installed library; the self-test
   passes (34 steps).
+- 2026-12-09: Countrate: "when I'm in a countrate measurement and I start a
+  coincidence channel it plots in its own plot below the countrate plot
+  (same x axis)". Done: two ImPlot subplots with linked x (channels 60 %,
+  coincidences 40 %) whenever channels and coincidences are both shown;
+  this replaces the right-hand "coincidence axis" option (its session key
+  `coinc_axis` is no longer read or written). Self-test 34 steps PASS.
+  Installed into `~/.local`; branch `countrate-coinc-plot`, merged into
+  `main` and pushed (user request).
 - Carried over from Dantagger (the app's instructions there, still in force):
   - 2026-10-22: the app exposes every measurement type of the library, talks
     to the C++ components directly (no Python); start, configure and stop
@@ -136,3 +144,7 @@ signals are the library's. Remote: `origin` =
   `icon.png`, GUI third-party code); builds against the installed library;
   `--version`; install / uninstall (binary, desktop entry, icon); README,
   AGENTS.md.
+- 2026-12-09: Countrate coincidences in their own plot below the channel
+  rates, same time axis (user request); installed, merged into `main`
+  and pushed. On the lab PC
+  `build.py` needs `/usr/bin/python3.10` (the default `python3` is too old).

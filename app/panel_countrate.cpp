@@ -6,7 +6,8 @@
 //
 // Coincidence countrates (user, 2026-11-16): "Add coincidence countrate" adds
 // a tracker of the coincidences per second between chosen channels within a
-// window (ps), plotted with the channel rates.  Each is a Coincidence virtual
+// window (ps), plotted in its own plot below the channel rates, on the same
+// time axis (user, 2026-12-09; before, on a right-hand axis of one plot).  Each is a Coincidence virtual
 // channel (core/virtual_channels.hpp, Swabian Coincidence) counted by the
 // same Countrate measurement; its channels need not be among the shown ones.
 // A coincidence is a tag on one of the chosen channels with a tag on every
@@ -178,8 +179,8 @@ protected:
         ImGui::PushTextWrapPos(0);
         ui::dim_text("A coincidence: a tag on one of the chosen channels while every other chosen channel had a tag less "
                      "than the window before it (the same time included), as the Swabian Coincidence virtual channel. "
-                     "Plotted with the channel rates; its channels need not be shown above. The input delays (Channels) "
-                     "apply first, so they can line the channels up.");
+                     "Plotted below the channel rates (same time axis); its channels need not be shown above. The input "
+                     "delays (Channels) apply first, so they can line the channels up.");
         ImGui::PopTextWrapPos();
         ImGui::PopFont();
     }
@@ -315,66 +316,23 @@ protected:
         ImGui::Checkbox("auto-fit", &autofit_);
         bool hardware = false, coincidences = false;
         for (const auto& se : series_) (se.coinc < 0 ? hardware : coincidences) = true;
-        if (hardware && coincidences) {
-            ui::toolbar_next(ImGui::CalcTextSize("coincidence axis (?)").x + ImGui::GetFrameHeight() + 18);
-            ImGui::Checkbox("coincidence axis", &own_axis_);
-            ui::help("Coincidences on their own axis (right), so a few per second show next to channels at MHz. "
-                     "Off: every rate on one axis.");
-        }
-        const bool two_axes = hardware && coincidences && own_axis_;
         ui::toolbar_next(ImGui::CalcTextSize("Export CSV…").x + 20);
         const std::string path = ui::csv_button("cr" + std::to_string(id()), "Export CSV…", default_csv(ctx, "countrate"));
         if (!path.empty()) export_csv(ctx, path);
         span_seconds_ = span_s[span_];
 
-        auto value = [&](const Sample* s, const Series& se) {
-            const double x = s->rate[static_cast<std::size_t>(se.pos)];
-            return log_y_ ? std::max(x, 0.5) : x;
-        };
-        if (ImPlot::BeginPlot("##crh", ImVec2(-1, std::max(180.0f, ImGui::GetContentRegionAvail().y - 4)))) {
-            const ImPlotAxisFlags af = autofit_ ? ImPlotAxisFlags_AutoFit : ImPlotAxisFlags_None;
-            ImPlot::SetupAxes("capture time (s)", two_axes ? "channel rate (1/s)" : "rate (1/s)", af, ImPlotAxisFlags_None);
-            if (two_axes) ImPlot::SetupAxis(ImAxis_Y2, "coincidences (1/s)", ImPlotAxisFlags_AuxDefault);
-            if (log_y_) ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
-            if (log_y_ && two_axes) ImPlot::SetupAxisScale(ImAxis_Y2, ImPlotScale_Log10);
-            for (int axis : {0, 1}) {   // y: the shown rates with a margin (axis 1: the coincidences on the right)
-                if (axis == 1 && !two_axes) break;
-                std::vector<double> all;
-                for (const auto& se : series_)
-                    if (!two_axes || (se.coinc >= 0) == (axis == 1))
-                        for (const auto* s : vis) all.push_back(value(s, se));
-                ui::setup_y_padded(all.data(), all.size(), log_y_, autofit_, axis == 1 ? ImAxis_Y2 : ImAxis_Y1);
+        // Channels and coincidences both shown: two plots, the coincidences
+        // below the channel rates, sharing the time axis (user, 2026-12-09).
+        const ImVec2 size(-1, std::max(hardware && coincidences ? 300.0f : 180.0f, ImGui::GetContentRegionAvail().y - 4));
+        if (hardware && coincidences) {
+            static float ratios[] = {0.6f, 0.4f};
+            if (ImPlot::BeginSubplots("##crs", 2, 1, size, ImPlotSubplotFlags_LinkAllX, ratios)) {
+                history_plot("##crh", vis, false, false);
+                history_plot("##crc", vis, true, true);
+                ImPlot::EndSubplots();
             }
-            ImPlot::SetupLegend(ImPlotLocation_North, ImPlotLegendFlags_Outside | ImPlotLegendFlags_Horizontal);
-            std::vector<double> xs, ys;
-            for (const auto& se : series_) {
-                xs.clear();
-                ys.clear();
-                for (const auto* s : vis) {
-                    xs.push_back(s->t);
-                    ys.push_back(value(s, se));
-                }
-                ImPlot::SetAxes(ImAxis_X1, two_axes && se.coinc >= 0 ? ImAxis_Y2 : ImAxis_Y1);
-                ImPlot::SetNextLineStyle(se.colour, se.coinc >= 0 ? 2.2f : 1.8f);
-                if (!xs.empty()) ImPlot::PlotLine(se.legend.c_str(), xs.data(), ys.data(), static_cast<int>(xs.size()));
-            }
-            if (ImPlot::IsPlotHovered() && !vis.empty()) {   // the sample under the mouse
-                const double mx = ImPlot::GetPlotMousePos().x;
-                const auto it = std::min_element(vis.begin(), vis.end(), [&](const Sample* a, const Sample* b) {
-                    return std::fabs(a->t - mx) < std::fabs(b->t - mx);
-                });
-                std::string tip;
-                char line[128];
-                std::snprintf(line, sizeof line, "t = %.3f s", (*it)->t);
-                tip += line;
-                for (const auto& se : series_) {
-                    std::snprintf(line, sizeof line, "\n%-14s %s", se.legend.c_str(),
-                                  ui::fmt_rate((*it)->rate[static_cast<std::size_t>(se.pos)]).c_str());
-                    tip += line;
-                }
-                ImGui::SetTooltip("%s", tip.c_str());
-            }
-            ImPlot::EndPlot();
+        } else {
+            history_plot("##crh", vis, coincidences, true, size);
         }
     }
 
@@ -406,7 +364,6 @@ protected:
     void save_settings(KeyValues& kv, const std::string& p) const override {
         kv.emplace_back(p + "channels", std::to_string(edit_mask_));
         kv.emplace_back(p + "coinc", std::to_string(edit_coinc_.size()));
-        kv.emplace_back(p + "coinc_axis", own_axis_ ? "1" : "0");
         for (std::size_t i = 0; i < edit_coinc_.size(); ++i) {
             const std::string k = p + "coinc." + std::to_string(i) + ".";
             kv.emplace_back(k + "channels", std::to_string(edit_coinc_[i].mask));
@@ -415,7 +372,6 @@ protected:
     }
     void load_settings(const KeyValues& kv, const std::string& p) override {
         edit_coinc_.clear();
-        own_axis_ = kv_get(kv, p + "coinc_axis") != "0";
         const int n = std::clamp(static_cast<int>(kv_num(kv, p + "coinc", 0)), 0, kMaxCoinc);
         for (int i = 0; i < n; ++i) {
             const std::string k = p + "coinc." + std::to_string(i) + ".";
@@ -442,6 +398,56 @@ private:
         std::string title, legend;
         ImVec4 colour;
     };
+
+    // One history plot: the channel rates (coincidences false) or the
+    // coincidence rates; x label only on the bottom one.
+    void history_plot(const char* name, const std::vector<const Sample*>& vis, bool coincidences, bool x_label,
+                      ImVec2 size = ImVec2(-1, 0)) {
+        auto value = [&](const Sample* s, const Series& se) {
+            const double x = s->rate[static_cast<std::size_t>(se.pos)];
+            return log_y_ ? std::max(x, 0.5) : x;
+        };
+        if (!ImPlot::BeginPlot(name, size)) return;
+        const ImPlotAxisFlags af = autofit_ ? ImPlotAxisFlags_AutoFit : ImPlotAxisFlags_None;
+        ImPlot::SetupAxes(x_label ? "capture time (s)" : nullptr, coincidences ? "coincidences (1/s)" : "rate (1/s)", af,
+                          ImPlotAxisFlags_None);
+        if (log_y_) ImPlot::SetupAxisScale(ImAxis_Y1, ImPlotScale_Log10);
+        std::vector<double> all;   // y: the plotted rates with a margin
+        for (const auto& se : series_)
+            if ((se.coinc >= 0) == coincidences)
+                for (const auto* s : vis) all.push_back(value(s, se));
+        ui::setup_y_padded(all.data(), all.size(), log_y_, autofit_, ImAxis_Y1);
+        ImPlot::SetupLegend(ImPlotLocation_North, ImPlotLegendFlags_Outside | ImPlotLegendFlags_Horizontal);
+        std::vector<double> xs, ys;
+        for (const auto& se : series_) {
+            if ((se.coinc >= 0) != coincidences) continue;
+            xs.clear();
+            ys.clear();
+            for (const auto* s : vis) {
+                xs.push_back(s->t);
+                ys.push_back(value(s, se));
+            }
+            ImPlot::SetNextLineStyle(se.colour, se.coinc >= 0 ? 2.2f : 1.8f);
+            if (!xs.empty()) ImPlot::PlotLine(se.legend.c_str(), xs.data(), ys.data(), static_cast<int>(xs.size()));
+        }
+        if (ImPlot::IsPlotHovered() && !vis.empty()) {   // the sample under the mouse
+            const double mx = ImPlot::GetPlotMousePos().x;
+            const auto it = std::min_element(vis.begin(), vis.end(), [&](const Sample* a, const Sample* b) {
+                return std::fabs(a->t - mx) < std::fabs(b->t - mx);
+            });
+            std::string tip;
+            char line[128];
+            std::snprintf(line, sizeof line, "t = %.3f s", (*it)->t);
+            tip += line;
+            for (const auto& se : series_) {
+                std::snprintf(line, sizeof line, "\n%-14s %s", se.legend.c_str(),
+                              ui::fmt_rate((*it)->rate[static_cast<std::size_t>(se.pos)]).c_str());
+                tip += line;
+            }
+            ImGui::SetTooltip("%s", tip.c_str());
+        }
+        ImPlot::EndPlot();
+    }
 
     std::vector<Series> make_series() const {
         std::vector<Series> out;
@@ -576,7 +582,6 @@ private:
     double span_seconds_{60};
     bool log_y_{false};
     bool autofit_{true};
-    bool own_axis_{true};   // coincidences on the right-hand axis (when channels are shown too)
 };
 
 }  // namespace
