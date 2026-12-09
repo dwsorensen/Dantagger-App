@@ -23,9 +23,9 @@ std::string default_data_dir() {
     std::error_code ec;
     const fs::path exe = fs::read_symlink("/proc/self/exe", ec);
     if (!ec) {
-        // <repo>/build/app/dantagger -> <repo>/data
+        // <repo>/build/app/dantagger (Dantagger-App) -> <repo>/data; installed: ~/Dantagger-data
         const fs::path repo = exe.parent_path().parent_path().parent_path();
-        if (fs::exists(repo / "build.py", ec) && fs::exists(repo / "core", ec)) return (repo / "data").string();
+        if (fs::exists(repo / "build.py", ec) && fs::exists(repo / "app" / "main.cpp", ec)) return (repo / "data").string();
     }
     return std::string(std::getenv("HOME") ? std::getenv("HOME") : ".") + "/Dantagger-data";
 }

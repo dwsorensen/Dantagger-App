@@ -16,8 +16,8 @@
 
 #include "panels.hpp"
 
-#include "tagger.hpp"
-#include "virtual_channels.hpp"
+#include "dantagger/tagger.hpp"
+#include "dantagger/virtual_channels.hpp"
 
 #include <implot.h>
 

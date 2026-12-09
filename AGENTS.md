@@ -1,0 +1,138 @@
+# Dantagger-App: agent instructions and project record
+
+Last updated: 2026-12-09
+
+Read this whole file before working here, and keep it current in the same
+change as the work (user instructions, decisions, status, blockers).
+
+## What this is
+
+The Dantagger measurement app for the TDC board (Alchitry Au V2 + Ft+ FT601 +
+comparator board + TDC-GPX2 daughterboard; firmware in
+`../FPGA/TDC_Firmware`). It is a thin user interface over the **Dantagger
+C++ library** (`../Dantagger`, `github.com/dwsorensen/Dantagger`), which it
+links as an installed library (`libdantagger.so`, headers under
+`include/dantagger`, `include/tdcctl`, found through `dantagger.pc`). The
+board, decoding, measurements, settings policy, simulated FPGA and simulated
+signals are the library's. Remote: `origin` =
+`git@github.com:dwsorensen/Dantagger-App.git` (**public**).
+
+## User instructions
+
+- 2026-12-09: **Split the app out of Dantagger** ("turn Dantagger into just a
+  library for talking to the board and doing measurements ... move the app
+  into a separate repo ... a light-as-possible wrapper for the library - I
+  install the Dantagger library, then Dantagger_App, and the dantagger app
+  uses the library to do what it currently does"). Answers: start from
+  Dantagger's `main` (not the `tagger-server` branch); the Python library
+  must not be needed for the app, and is installed into a venv chosen at
+  install time (not the SDE venv by default); version checks between app and
+  library; a public GitHub repository (`dwsorensen/Dantagger-App`, created by
+  the user); keep the app's git history. Done: history of `app/`,
+  `icon.png` and the GUI third-party code filtered from Dantagger `main`
+  (19 commits); the app builds against the installed library; the self-test
+  passes (34 steps).
+- Carried over from Dantagger (the app's instructions there, still in force):
+  - 2026-10-22: the app exposes every measurement type of the library, talks
+    to the C++ components directly (no Python); start, configure and stop
+    any of them; several running at once; windows shared, split or tabbed;
+    **every measurement panel at the level of detail of the old Live 2D
+    Histogram page**; layout and design conventions of the TDC Control app.
+  - 2026-10-22: per-channel input delays only (Swabian `setInputDelay`); no
+    per-measurement delays. Every measurement has a save option (default off)
+    that writes the unprocessed tag stream into the data folder, and can run
+    on the live stream or a saved tag file. TimeTagStream panel: trigger /
+    hysteresis configuration, "stream to disk for X seconds", start/stop.
+    **Trigger levels and hysteresis are persistent and shared across
+    measurements.** Countrate vs trigger and LED controls stay.
+  - 2026-10-22: the app applies trigger/hysteresis/delay changes during
+    acquisition by stopping the run, applying, and restarting.
+  - 2026-10-22: **the app resets nothing on connect** (reads back what the
+    board has); "Set up the board" is offered.
+  - 2026-10-22: **show which firmware release is loaded and what the frames
+    are** (sidebar, TDC page).
+  - 2026-10-22: **`icon.png` is the app's icon "in this and future
+    releases"** (embedded by `build.py`, on every window, X11 class
+    `Dantagger`).
+  - 2026-10-22: **2D histogram zoom**: drag a region and it is measured again
+    to fill the view (bin widths and STOP delays change, never the number of
+    bins); Back and Reset zoom; bin widths at least 1 ps.
+  - 2026-11-16: Countrate panel **"Add coincidence countrate"** (channels
+    and a window in ps; coincidence channels need not be shown).
+  - 2026-12-03: closing a measurement forgets it entirely; hysteresis is a
+    slider showing the calculated hysteresis in mV.
+  - 2026-12-08: Countrate tiles show only the current rate (last second),
+    no totals / avg / spread (metrics and CSV unchanged).
+  - 2026-12-08: the event log is also written to
+    `<data folder>/logs/dantagger-YYYY-MM-DD.log`.
+  - 2026-12-08: the saved comparator values are applied to the board at the
+    start of a measurement, only where they differ (trigger > 0.5 mV,
+    hysteresis > 25 ohm off); the connect-time prompt stays.
+- Standing rules (both repositories): hardware access is the user's (do not
+  load the FPGA; run commands on the board only when asked); commit and push
+  only when asked; one heavy job at a time (N95, 4 cores, 7.7 GB, shared
+  machine); no CMake on the lab PC.
+
+## Decisions
+
+- **Split (2026-12-09).** The app keeps no copy of library code: `app/`
+  includes `dantagger/...` and `tdcctl/...` headers of the installed library.
+  `RateMonitor` (the rate bar's record tap; `app::RateMonitor` is an alias of
+  `dt::RateMonitor`) and the simulated board signals
+  (`dt::use_simulated_signals`) moved into the library. `build.py` reads
+  `dantagger.pc` itself (pkg-config is not installed), refuses a library
+  older than `MIN_LIBRARY`, links `libdantagger.so.MAJOR.MINOR` with the run
+  path `$ORIGIN:<library dir>` (no static libstdc++ any more: the library is
+  a shared C++ library), and copies the library and `libftd3xx.so` into
+  `build/app/dist/`. The app's version is `kAppVersion` in `app/main.cpp`;
+  `--version` and the log file's start line give the app's and the library's
+  versions (and the headers' if the loaded library differs). The data folder
+  rule checks for this repository (`build.py` + `app/main.cpp`); the user's
+  saved data folder (`~/.config/dantagger/session.ini`) is kept.
+- From Dantagger (2026-10-22 on), still true: panels use the library's
+  measurement classes (no separate accumulators); `SettingsPolicy::restart`;
+  device commands that need an idle board are refused while measurements run;
+  2D panel limit 4096 bins per axis, 1,048,576 in all; Dear ImGui
+  1.90.9-docking with multi-viewport, ImPlot 0.16; Y axes with a 5 % margin;
+  per panel two numbers: `number()` (title, lowest free) and `id()` (internal
+  key, never reused in a run); closing clears the panel's ImGui settings and
+  writes `session.ini` at once; hysteresis slider log-scale in resistance
+  (5075 … 75 ohm), snapped to the 257 wiper steps, applied on release.
+
+## Status (2026-12-09)
+
+| Part | State |
+|---|---|
+| Build | `python3 build.py` against the Dantagger library 0.1.0 (installed into a scratch prefix for the check); no warnings |
+| Self-test | `build/app/dantagger --selftest DIR`: 34 steps PASS 2026-12-09 (same as before the split) |
+| Hardware | as before the split (the app's board code is the library's); nothing new run on the board |
+
+## Open items
+
+1. Install the library and the app for real (`~/.local` by default) and
+   rebuild against it (the check used a scratch prefix).
+2. From Dantagger: separate OS windows were checked only hidden (self-test);
+   look at them on the desktop (XWayland). First hardware session with
+   `--snapshot DIR`.
+
+## How to work here
+
+- Build: `python3 build.py [--dantagger DIR]`; self-test:
+  `build/app/dantagger --selftest DIR` (sets its own XDG_CONFIG_HOME /
+  XDG_STATE_HOME / data folder under DIR, never touches the user's settings).
+- A change that needs library code goes into the Dantagger repository first
+  (install it, raise `MIN_LIBRARY` here if the app needs the new version).
+- Against an uninstalled library: `--dantagger ../Dantagger/build` (its
+  `build.py` writes `build/lib/pkgconfig/dantagger.pc`).
+
+## Lessons
+
+- 2026-10-22 (from Dantagger): a self-test that compares a frame-start
+  snapshot with a live flag races; use the snapshot for both.
+
+## Change log
+
+- 2026-12-09: Repository created from Dantagger `main` (history of `app/`,
+  `icon.png`, GUI third-party code); builds against the installed library;
+  `--version`; install / uninstall (binary, desktop entry, icon); README,
+  AGENTS.md.

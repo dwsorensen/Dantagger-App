@@ -21,10 +21,10 @@
 // measurement applies the differing ones (user, 2026-12-08).  Delay and dead time are software and are applied to
 // the tagger on every connect (and to file replays).
 
-#include "rate_monitor.hpp"
+#include "dantagger/rate_monitor.hpp"
 
-#include "tagger.hpp"
-#include "tdc_backend.hpp"
+#include "dantagger/tagger.hpp"
+#include "dantagger/tdc_backend.hpp"
 #include "tdcctl/tdc_protocol.hpp"
 #include "tdcctl/tdc_session.hpp"
 
@@ -41,6 +41,9 @@
 #include <vector>
 
 namespace app {
+
+using RateMonitor = dt::RateMonitor;   // the rate bar's tap (in the library)
+
 
 enum class Level { info, ok, warn, error };
 

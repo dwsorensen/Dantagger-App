@@ -20,6 +20,7 @@
 #include "panels.hpp"
 #include "ui_common.hpp"
 
+#include "dantagger/version.hpp"
 #include "tdcctl/fake_fpga.hpp"
 
 #define GLFW_INCLUDE_NONE
@@ -80,6 +81,15 @@ constexpr unsigned kGlColorBufferBit = 0x4000, kGlRgba = 0x1908, kGlUnsignedByte
 template <typename T>
 T gl_proc(const char* name) {
     return reinterpret_cast<T>(glfwGetProcAddress(name));
+}
+
+constexpr const char* kAppVersion = "0.1.0";   // Dantagger-App
+
+// "app 0.1.0, library 0.1.0" (+ the headers' version when the library loaded is another one).
+std::string versions() {
+    std::string s = std::string("Dantagger-App ") + kAppVersion + ", Dantagger library " + dt::version();
+    if (std::string(dt::version()) != DANTAGGER_VERSION) s += std::string(" (built against ") + DANTAGGER_VERSION + ")";
+    return s;
 }
 
 struct Args {
@@ -1229,8 +1239,11 @@ int main(int argc, char** argv) {
         else if (a == "--selftest" && i + 1 < argc) args.selftest = argv[++i];
         else if (a == "--snapshot" && i + 1 < argc) args.snapshot = argv[++i];
         else if (a == "--reset-layout") args.reset_layout = true;
-        else {
-            std::printf("usage: dantagger [--simulate] [--serial S] [--data DIR] [--reset-layout]\n"
+        else if (a == "--version") {
+            std::printf("%s\n", versions().c_str());
+            return 0;
+        } else {
+            std::printf("usage: dantagger [--simulate] [--serial S] [--data DIR] [--reset-layout] [--version]\n"
                         "       dantagger --selftest DIR     (simulated FPGA; screenshots in DIR; exit 0 = PASS)\n"
                         "       dantagger --snapshot DIR     (the real board, STOP + STATUS only; screenshots)\n");
             return a == "--help" || a == "-h" ? 0 : 2;
@@ -1325,7 +1338,7 @@ int main(int argc, char** argv) {
         test.dir = !args.selftest.empty() ? args.selftest : args.snapshot;
         log.dir = headless ? test.dir : a.data_dir + "/logs";
         log.to_file("INFO ", "---- app started (pid " + std::to_string(getpid()) + (args.simulate ? ", simulated FPGA" : "") +
-                                 ") ----");
+                                 "; " + versions() + ") ----");
         app::AppContext* ctx_ptr = nullptr;
         if (!args.selftest.empty()) build_selftest(test, a, ctx_ptr, window);
         int snap_frames = 0;

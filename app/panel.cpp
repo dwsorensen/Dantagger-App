@@ -1,7 +1,7 @@
 #include "panel.hpp"
 
-#include "engine.hpp"
-#include "tagger.hpp"
+#include "dantagger/engine.hpp"
+#include "dantagger/tagger.hpp"
 
 #include <portable-file-dialogs.h>
 
