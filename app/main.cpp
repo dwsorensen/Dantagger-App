@@ -731,6 +731,7 @@ void build_selftest(SelfTest& t, App& a, app::AppContext*& ctx_ref, GLFWwindow* 
         const double s4 = metric(cr, "rate1s4"), s1 = metric(cr, "rate1s1");
         std::snprintf(buf, sizeof buf, "countrate over the last second 1 MHz / 100 k: got %.0f / %.0f", s4, s1);
         t.expect(std::fabs(s4 - 1e6) < 3e4 && std::fabs(s1 - 1.003e5) < 1e4, buf);
+        t.expect(metric(cr, "avg_window_s") == 1.0, "countrate tiles average over 1 s by default");
         t.expect(metric(panel(1), "filled") > 50 && std::fabs(metric(panel(1), "mean4") - 1e4) < 400, "counter: 10 ms bins of the 1 MHz laser");
         std::snprintf(buf, sizeof buf, "histogram peak at 31.55 ns: %.0f ps", metric(panel(2), "peak_ps"));
         t.expect(std::fabs(metric(panel(2), "peak_ps") - 31550) < 40, buf);
@@ -776,6 +777,13 @@ void build_selftest(SelfTest& t, App& a, app::AppContext*& ctx_ref, GLFWwindow* 
         t.expect(std::fabs(r1 - 8000) < 600 && acc1 > 5 && acc1 < 40, buf);
         t.expect(r2 > 30 && r2 < 160, buf);
         t.expect(metric(cr, "coinc_counts3") > 40 && r3 > 0.6 * acc3 && r3 < 1.5 * acc3 && acc3 > 7 && acc3 < 13, buf);
+        {   // heralding efficiency 1+2: 8000 / sqrt(100.3 k x 80.3 k) = 8.9 %
+            const double h = metric(cr, "coinc_heralding1"), want = r1 / std::sqrt(metric(cr, "rate1") * metric(cr, "rate2"));
+            std::snprintf(buf, sizeof buf, "heralding efficiency 1+2 %.4f (formula %.4f, want about 0.089), over 1 s %.4f", h,
+                          want, metric(cr, "coinc_heralding1s1"));
+            t.expect(std::fabs(h - want) < 1e-9 * want && h > 0.08 && h < 0.098, buf);
+            t.expect(std::fabs(metric(cr, "coinc_heralding1s1") - 0.089) < 0.012, buf);
+        }
         return true;
     }, 40);
     step("Add coincidence countrate (button): coincidences of channels not shown", [=, &a, &t] {

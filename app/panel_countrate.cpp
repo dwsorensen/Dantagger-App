@@ -1,6 +1,6 @@
-// Countrate panel (Swabian Countrate): the rate of each channel over the last
-// second (user, 2026-12-08: the whole-capture average reacted too slowly), the
-// whole-capture average (counts / capture duration) below it, plus a rate
+// Countrate panel (Swabian Countrate): the rate of each channel over an
+// averaging window (default 1 s, chosen above the tiles; user, 2026-12-08 and
+// 2026-12-09: the whole-capture average reacted too slowly), plus a rate
 // history sampled while it runs.  CSV export and metrics keep the whole-capture
 // average; a file source shows its whole capture.
 //
@@ -13,7 +13,10 @@
 // A coincidence is a tag on one of the chosen channels with a tag on every
 // other chosen channel less than the window before it (the same time
 // included).  The measurement always counts channels 1-4 as well, so each
-// coincidence tile can show the accidental rate its inputs' rates imply.
+// coincidence tile shows the heralding efficiency, coincidence rate /
+// sqrt(rate 1 x rate 2) (the geometric mean of its channels' rates for more
+// than two; user, 2026-12-09), and the metrics / CSV keep the accidental rate
+// its inputs' rates imply.
 
 #include "panels.hpp"
 
@@ -33,6 +36,10 @@ namespace {
 
 constexpr int kMaxCoinc = 8;                       // per panel (27 virtual channels per board in all)
 constexpr int kSeries = dt::kNumChannels + kMaxCoinc;
+// Averaging windows of the tiles' rates (s); the default 1 s.
+constexpr double kAvgWindows[] = {0.2, 0.5, 1, 2, 5, 10, 30, 60};
+constexpr const char* kAvgNames[] = {"0.2 s", "0.5 s", "1 s", "2 s", "5 s", "10 s", "30 s", "60 s"};
+constexpr int kAvgCount = 8, kAvgDefault = 2;
 
 struct CoincSpec {
     unsigned mask{0x3};       // bit c-1 = channel c; at least two
@@ -51,6 +58,12 @@ std::vector<int> mask_channels(unsigned mask) {
 std::string coinc_channels_text(unsigned mask) {   // "1+2+4"
     std::string s;
     for (int c : mask_channels(mask)) s += (s.empty() ? "" : "+") + std::string(ui::channel_label(c));
+    return s;
+}
+
+std::string coinc_mult_text(unsigned mask) {   // "1 x 2"
+    std::string s;
+    for (int c : mask_channels(mask)) s += (s.empty() ? "" : " x ") + std::string(ui::channel_label(c));
     return s;
 }
 
@@ -75,6 +88,18 @@ double accidental_rate(const std::vector<double>& rates, double window_s) {
         sum += p;
     }
     return sum;
+}
+
+// Heralding efficiency: coincidences / sqrt(R_1 R_2), the geometric mean of
+// the channels' rates for more than two (NaN without rates).
+double heralding_efficiency(double coincidences, const std::vector<double>& rates) {
+    if (rates.empty() || std::isnan(coincidences)) return std::nan("");
+    double log_sum = 0;
+    for (double r : rates) {
+        if (!(r > 0)) return std::nan("");
+        log_sum += std::log(r);
+    }
+    return coincidences / std::exp(log_sum / static_cast<double>(rates.size()));
 }
 
 class CountratePanel final : public Panel {
@@ -135,8 +160,9 @@ protected:
             ImGui::PopFont();
         }
         ImGui::PushTextWrapPos(0);
-        ui::dim_text("Big number = counts in the last second / time (the whole-capture average until a second has "
-                     "passed; a file shows its whole capture). The CSV export saves counts / capture duration over the whole "
+        ui::dim_text("Big number = counts in the averaging window (above the tiles, default 1 s) / time (the "
+                     "whole-capture average until that much has been captured; a file shows its whole capture). Coincidence "
+                     "tiles add the heralding efficiency, coincidences / sqrt(rate 1 x rate 2). The CSV export saves counts / capture duration over the whole "
                      "capture (Swabian Countrate.getData). The history below samples the rate "
                      "between two looks at the data (about 10 per second).");
         ImGui::PopTextWrapPos();
@@ -222,6 +248,16 @@ protected:
             return;
         }
         const double cap = capture_s();
+        if (!use_file) {   // the tiles' averaging window
+            ImGui::AlignTextToFramePadding();
+            ui::dim_text("average over");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(80);
+            ImGui::Combo("##avg", &avg_, kAvgNames, kAvgCount);
+            ui::help("The rates on the tiles (and the heralding efficiency) are counts in this last stretch of the "
+                     "capture / its length. Until that much has been captured they are the whole-capture average. "
+                     "The history plot and the CSV export do not change.");
+        }
         // ---- tiles: as many per row as fit, the big font when there is room ----
         const float avail = ImGui::GetContentRegionAvail().x;
         const int n = static_cast<int>(series_.size());
@@ -251,18 +287,21 @@ protected:
             const double r = recent(se.pos);
             ImGui::TextUnformatted(std::isnan(r) ? "—" : ui::fmt_rate(r).c_str());
             if (ImGui::IsItemHovered())
-                ImGui::SetTooltip(use_file ? "Average over the file's whole capture" : "Counts per second over the last second");
-            ImGui::PopFont();
-            ImGui::PushFont(ui::fonts.small);
+                ImGui::SetTooltip(use_file ? "Average over the file's whole capture"
+                                           : "Counts per second over the last %s", kAvgNames[avg_]);
             if (se.coinc >= 0) {
-                const double acc = accidental(se.coinc);
-                if (std::isnan(acc)) ui::dim_text(" ");
-                else ui::dim_text("accidental ≈ %s", ui::fmt_rate(acc).c_str());
+                const double h = heralding(se.coinc);
+                ImGui::PushFont(ui::fonts.small);
+                ui::dim_text("heralding efficiency");
+                ImGui::PopFont();
+                char text[48];
+                if (std::isnan(h)) std::snprintf(text, sizeof text, "—");
+                else std::snprintf(text, sizeof text, "%.3f %%", 100.0 * h);
+                ImGui::TextUnformatted(text);
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Coincidences per second that channels %s would make by chance, if their tags were\n"
-                                      "independent (Poisson) at their measured rates, with this window. Far more\n"
-                                      "coincidences than this means the channels are correlated.",
-                                      coinc_channels_text(coinc_[static_cast<std::size_t>(se.coinc)].mask).c_str());
+                    ImGui::SetTooltip("Heralding efficiency: coincidences / sqrt(rate %s), over the same window as the "
+                                      "rates\n(the geometric mean of the channels' rates for more than two channels).",
+                                      coinc_mult_text(coinc_[static_cast<std::size_t>(se.coinc)].mask).c_str());
             }
             ImGui::PopFont();
             ImGui::EndChild();
@@ -351,12 +390,15 @@ protected:
                 m["coinc_rate1s" + k] = recent(se.pos);
                 m["coinc_counts" + k] = counts;
                 m["coinc_accidental" + k] = accidental(se.coinc, true);
+                m["coinc_heralding" + k] = heralding(se.coinc, true);
+                m["coinc_heralding1s" + k] = heralding(se.coinc);
                 m["coinc_channel" + k] = se.channel;
             }
         }
         m["coincidences"] = static_cast<double>(coinc_.size());
         m["edit_coincidences"] = static_cast<double>(edit_coinc_.size());
         m["history"] = static_cast<double>(history_.size());
+        m["avg_window_s"] = kAvgWindows[avg_];
         return m;
     }
     std::string csv_key() const override { return "cr" + std::to_string(id()); }
@@ -364,6 +406,7 @@ protected:
     void save_settings(KeyValues& kv, const std::string& p) const override {
         kv.emplace_back(p + "channels", std::to_string(edit_mask_));
         kv.emplace_back(p + "coinc", std::to_string(edit_coinc_.size()));
+        kv.emplace_back(p + "avg_window_s", std::to_string(kAvgWindows[avg_]));
         for (std::size_t i = 0; i < edit_coinc_.size(); ++i) {
             const std::string k = p + "coinc." + std::to_string(i) + ".";
             kv.emplace_back(k + "channels", std::to_string(edit_coinc_[i].mask));
@@ -372,6 +415,10 @@ protected:
     }
     void load_settings(const KeyValues& kv, const std::string& p) override {
         edit_coinc_.clear();
+        avg_ = kAvgDefault;
+        const double w = kv_num(kv, p + "avg_window_s", 1.0);
+        for (int i = 0; i < kAvgCount; ++i)
+            if (std::fabs(kAvgWindows[i] - w) < 1e-9) avg_ = i;
         const int n = std::clamp(static_cast<int>(kv_num(kv, p + "coinc", 0)), 0, kMaxCoinc);
         for (int i = 0; i < n; ++i) {
             const std::string k = p + "coinc." + std::to_string(i) + ".";
@@ -475,9 +522,10 @@ private:
         return out;
     }
 
-    // Counts per second over the last second at position pos in the
-    // measurement: from the newest snapshot at least 1 s old; the whole-capture
-    // average before a second has passed, and for a file source.
+    // Counts per second over the averaging window at position pos in the
+    // measurement: from the newest snapshot at least that old (61 s are kept,
+    // so a new window applies at once); the whole-capture average before that
+    // much has been captured, and for a file source.
     void update_recent(double t) {
         if (use_file || (!snaps_.empty() && (t < snaps_.back().t || snaps_.back().totals.size() != totals_.size()))) {
             snaps_.clear();
@@ -485,12 +533,20 @@ private:
             if (use_file) return;
         }
         snaps_.push_back({t, totals_});
-        while (snaps_.size() > 1 && snaps_[1].t <= t - 1.0) snaps_.pop_front();   // keep one snapshot >= 1 s old
-        const Snap& old = snaps_.front();
-        if (t - old.t < 1.0) {
+        const double keep = kAvgWindows[kAvgCount - 1] + 1.0;
+        while (snaps_.size() > 1 && snaps_[1].t <= t - keep) snaps_.pop_front();
+        const double window = kAvgWindows[avg_];
+        const Snap* found = nullptr;   // the newest snapshot at least `window` old
+        for (auto it = snaps_.rbegin(); it != snaps_.rend(); ++it)
+            if (it->t <= t - window) {
+                found = &*it;
+                break;
+            }
+        if (!found) {
             recent_.clear();
             return;
         }
+        const Snap& old = *found;
         recent_.assign(totals_.size(), 0.0);
         for (std::size_t i = 0; i < totals_.size(); ++i)
             recent_[i] = static_cast<double>(totals_[i] - old.totals[i]) / (t - old.t);
@@ -502,7 +558,7 @@ private:
     }
 
     // Accidental coincidences/s of coincidence i from its inputs' rates over
-    // the last second, as shown on the tiles, or (whole) their whole-capture
+    // the averaging window, or (whole) their whole-capture
     // averages, as the CSV export and metrics give them (NaN before data).
     double accidental(int i, bool whole = false) const {
         if (i < 0 || static_cast<std::size_t>(i) >= coinc_.size() || rates_.size() < static_cast<std::size_t>(dt::kNumChannels))
@@ -514,6 +570,19 @@ private:
             r.push_back(x);
         }
         return accidental_rate(r, coinc_[static_cast<std::size_t>(i)].window_ps * 1e-12);
+    }
+
+    // Heralding efficiency of coincidence i over the averaging window, or
+    // (whole) over the whole capture (NaN before data).
+    double heralding(int i, bool whole = false) const {
+        if (i < 0 || static_cast<std::size_t>(i) >= coinc_.size() || rates_.size() < static_cast<std::size_t>(dt::kNumChannels))
+            return std::nan("");
+        const int pos = dt::kNumChannels + i;
+        const double c = whole ? rates_[static_cast<std::size_t>(pos)] : recent(pos);
+        std::vector<double> r;
+        for (int ch : mask_channels(coinc_[static_cast<std::size_t>(i)].mask))
+            r.push_back(whole ? rates_[static_cast<std::size_t>(ch - 1)] : recent(ch - 1));
+        return heralding_efficiency(c, r);
     }
 
     void release_virtuals() {
@@ -545,7 +614,9 @@ private:
             const auto& spec = coinc_[static_cast<std::size_t>(se.coinc)];
             out << "# coincidence " << se.coinc + 1 << ": channels " << coinc_channels_text(spec.mask) << ", window "
                 << std::llround(spec.window_ps) << " ps (a tag on one channel with a tag on every other less than the "
-                << "window before it, Swabian Coincidence); accidental estimate " << accidental(se.coinc, true) << " /s\n";
+                << "window before it, Swabian Coincidence); accidental estimate " << accidental(se.coinc, true)
+                << " /s; heralding efficiency " << heralding(se.coinc, true) << " (coincidences / sqrt(rate "
+                << coinc_mult_text(spec.mask) << "))\n";
         }
         out << "# history: rate between consecutive samples\ncapture_s";
         for (const auto& se : series_) {
@@ -574,7 +645,8 @@ private:
         std::vector<std::int64_t> totals;
     };
     std::deque<Snap> snaps_;      // (capture s, totals) of the last ~1 s of pulls
-    std::vector<double> recent_;  // rate over the last second by position; empty before 1 s
+    std::vector<double> recent_;  // rate over the averaging window by position; empty before that much
+    int avg_{kAvgDefault};        // index into kAvgWindows
     bool have_prev_{false};
     double prev_t_{0};
     std::vector<std::int64_t> prev_totals_;
