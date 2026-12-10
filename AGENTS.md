@@ -19,6 +19,15 @@ signals are the library's. Remote: `origin` =
 
 ## User instructions
 
+- 2026-12-10: "make the "Reset USB Link" button send the reset command (like
+  it does now), then reconnect to the board. Currently I press "Reset" then
+  "Reconnect" - I'd like the whole process to be done with just "Reset". Go
+  ahead and push that." Done: `Device::reset_usb` reconnects (`do_connect`,
+  as Reconnect) after a successful reset, and after a reset that left the
+  board unreachable (before: disconnected); a refused reset (measuring, an
+  image before release 5) changes nothing. Before, a run the wedged link had
+  ended kept the tagger's engine failed until Reconnect. Self-test step 4
+  checks the reconnect (generation + 2). App 0.2.1.
 - 2026-12-09: **Split the app out of Dantagger** ("turn Dantagger into just a
   library for talking to the board and doing measurements ... move the app
   into a separate repo ... a light-as-possible wrapper for the library - I
@@ -154,7 +163,7 @@ signals are the library's. Remote: `origin` =
 | Part | State |
 |---|---|
 | Build | `python3 build.py --dantagger ../Dantagger/build` against the Dantagger library 0.2.0 (2026-12-10; 0.1.0 was checked installed into a scratch prefix); no warnings |
-| Self-test | `build/app/dantagger --selftest DIR`: 36 steps PASS 2026-12-10 (new: step 0 expects "Release 5" and a USB reset offered; step 4 a wedged simulated link cleared by Reset USB link, setup kept; step 5 its screenshot) |
+| Self-test | `build/app/dantagger --selftest DIR`: 36 steps PASS 2026-12-10 (step 0 expects "Release 5" and a USB reset offered; step 4 a wedged simulated link cleared by Reset USB link, then reconnected, setup kept; step 5 its screenshot); library 0.2.1 |
 | Hardware | as before the split (the app's board code is the library's); nothing new run on the board |
 
 ## Open items

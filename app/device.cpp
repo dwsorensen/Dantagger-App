@@ -330,10 +330,18 @@ bool Device::reset_usb() {
         } catch (const std::exception& e) {
             const bool lost = backend_ && !backend_->usable();
             log(Level::error, std::string("USB reset: ") + e.what());
-            if (lost) do_disconnect("disconnected: the board could not be reached after the USB reset");
-            return;
+            if (!lost) return;   // refused (a measurement runs, an image before release 5): still connected
+            log(Level::info, "the board could not be reached after the USB reset: reconnecting");
         }
-        log(Level::ok, "USB link reset: " + message);
+        if (!message.empty()) log(Level::ok, "USB link reset: " + message + "; reconnecting");
+        // Reconnect as "Reconnect" does (user, 2026-12-10: one button instead of
+        // Reset then Reconnect): a fresh tagger, so a run the wedged link ended
+        // no longer blocks measurements, and the shown state is the board's.
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            view_.connecting = true;
+        }
+        do_connect();
     });
 }
 

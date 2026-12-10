@@ -83,7 +83,7 @@ T gl_proc(const char* name) {
     return reinterpret_cast<T>(glfwGetProcAddress(name));
 }
 
-constexpr const char* kAppVersion = "0.2.0";   // Dantagger-App
+constexpr const char* kAppVersion = "0.2.1";   // Dantagger-App
 
 // "app 0.1.0, library 0.1.0" (+ the headers' version when the library loaded is another one).
 std::string versions() {
@@ -651,14 +651,17 @@ void build_selftest(SelfTest& t, App& a, app::AppContext*& ctx_ref, GLFWwindow* 
         if (t.frames == 4) t.shot("01_tdc.png");
         return t.frames > 6;
     });
-    step("a wedged USB link: Reset USB link (release 5 RESET_USB)", [=, &a, &t] {
+    step("a wedged USB link: Reset USB link (release 5 RESET_USB), then reconnected", [=, &a, &t] {
         auto& fpga = dt::TdcBackend::simulated_fpga();
+        static std::uint64_t generation = 0;
         if (t.frames == 1) {
+            generation = v().generation;
             fpga.wedged = true;   // frames stop reaching the PC
             a.dev.reset_usb();
         }
         if (t.frames < 3 || !idle()) return false;
         t.expect(!fpga.wedged && fpga.usb_resets_done == 1, "the simulated FT601 was reset once");
+        t.expect(v().connected && v().generation == generation + 2, "reconnected after the reset (a new tagger)");
         t.expect(v().recovery_text.find("RESET_USB was requested 1 time") != std::string::npos,
                  "field 123 shown: " + v().recovery_text);
         t.expect(v().set_up, "the board's setup survived the USB reset");

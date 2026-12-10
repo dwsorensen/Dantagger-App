@@ -159,7 +159,8 @@ public:
                  bool while_measuring = false);
     bool setup(bool force_calibrate);
     // Release 5 RESET_USB: the FPGA resets the FT601 (a USB link that stopped
-    // passing data, without replugging the Ft+ cable); reconnects at once.
+    // passing data, without replugging the Ft+ cable), then reconnects (as
+    // Reconnect).  A refused reset (measuring, release 4) changes nothing.
     bool reset_usb();
     // Pulse-width mode (dt::Tagger::set_pulse_width); running measurements pause and resume.
     bool set_pulse_width(bool on, std::int64_t max_width_ps);
