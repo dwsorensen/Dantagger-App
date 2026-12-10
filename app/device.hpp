@@ -112,6 +112,13 @@ public:
         std::string release;            // "Release 2 (design 0x54440002)"
         std::string capture;            // frames, DDR/SDR, LCLKIN, readout limit
         std::string records;            // compact or 64-bit records for runs (release 3)
+        // USB link (TDC firmware release 4 and later): the FPGA's stall record
+        // and (release 5) what it did about stalls; RESET_USB available.
+        bool stall_record{false};
+        bool usb_reset{false};
+        std::string stall_text;         // empty: no stall since the FPGA was configured
+        std::string recovery_text;
+        double longest_wait_s{0};
         bool policy_frame{false};       // the GPX2 has the frame policy's configuration
         bool pulse_width{false};        // GPX2 pulse-width mode (channels 3, 4 = falling edges of inputs 1, 2)
         std::int64_t max_pulse_width_ps{dt::kDefaultMaxPulseWidthPs};
@@ -151,6 +158,9 @@ public:
     bool command(const std::string& label, std::function<tdcctl::Response(tdcctl::Session&)> job,
                  bool while_measuring = false);
     bool setup(bool force_calibrate);
+    // Release 5 RESET_USB: the FPGA resets the FT601 (a USB link that stopped
+    // passing data, without replugging the Ft+ cable); reconnects at once.
+    bool reset_usb();
     // Pulse-width mode (dt::Tagger::set_pulse_width); running measurements pause and resume.
     bool set_pulse_width(bool on, std::int64_t max_width_ps);
     bool calibrate(const tdcctl::GpxConfig& config, const tdcctl::CalibrationOptions& options);

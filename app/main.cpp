@@ -83,7 +83,7 @@ T gl_proc(const char* name) {
     return reinterpret_cast<T>(glfwGetProcAddress(name));
 }
 
-constexpr const char* kAppVersion = "0.1.0";   // Dantagger-App
+constexpr const char* kAppVersion = "0.2.0";   // Dantagger-App
 
 // "app 0.1.0, library 0.1.0" (+ the headers' version when the library loaded is another one).
 std::string versions() {
@@ -361,6 +361,10 @@ void draw_sidebar(App& a, app::AppContext& ctx, float width) {
         if (!v.connected) ImGui::BeginDisabled();
         if (ImGui::Button("Disconnect", ImVec2(w, 0))) a.dev.disconnect();
         if (!v.connected) ImGui::EndDisabled();
+        if (v.connected && v.usb_reset && ImGui::Button("Reset USB link", ImVec2(-1, 0))) a.dev.reset_usb();
+        if (ImGui::IsItemHovered() && v.connected && v.usb_reset)
+            ImGui::SetTooltip("The FPGA resets the board's USB chip (FT601) and the app reconnects (TDC firmware release 5).\n"
+                              "For a link that stopped passing data; settings and calibration are kept.");
         if (v.busy) ImGui::EndDisabled();
     }
     ui::card_end();
@@ -616,7 +620,8 @@ void build_selftest(SelfTest& t, App& a, app::AppContext*& ctx_ref, GLFWwindow* 
     step("connect to the simulated FPGA (nothing applied)", [=, &t] {
         if (!(idle() && v().state && t.frames > 5)) return false;
         t.expect(!v().set_up, "a fresh simulated board is not set up");
-        t.expect(v().release.find("Release 4") == 0, "release shown: " + v().release);
+        t.expect(v().release.find("Release 5") == 0, "release shown: " + v().release);
+        t.expect(v().usb_reset && v().stall_record && v().stall_text.empty(), "release 5: USB reset offered, no stall");
         // Opening applied nothing: the comparator still has the power-up codes.
         t.expect(v().state->board.dac_codes[0] == 0, "connect changed no trigger");
         return true;
@@ -644,6 +649,23 @@ void build_selftest(SelfTest& t, App& a, app::AppContext*& ctx_ref, GLFWwindow* 
     });
     step("screenshot: TDC page", [=, &t] {
         if (t.frames == 4) t.shot("01_tdc.png");
+        return t.frames > 6;
+    });
+    step("a wedged USB link: Reset USB link (release 5 RESET_USB)", [=, &a, &t] {
+        auto& fpga = dt::TdcBackend::simulated_fpga();
+        if (t.frames == 1) {
+            fpga.wedged = true;   // frames stop reaching the PC
+            a.dev.reset_usb();
+        }
+        if (t.frames < 3 || !idle()) return false;
+        t.expect(!fpga.wedged && fpga.usb_resets_done == 1, "the simulated FT601 was reset once");
+        t.expect(v().recovery_text.find("RESET_USB was requested 1 time") != std::string::npos,
+                 "field 123 shown: " + v().recovery_text);
+        t.expect(v().set_up, "the board's setup survived the USB reset");
+        return true;
+    });
+    step("screenshot: TDC page after the USB reset", [=, &t] {
+        if (t.frames == 4) t.shot("01b_tdc_usb_reset.png");
         return t.frames > 6;
     });
     step("the board's comparator changed behind the app's back (as after a power cycle)", [=, &a, &t] {
@@ -1433,6 +1455,7 @@ int main(int argc, char** argv) {
                     ImGui::Separator();
                     if (ImGui::MenuItem("Set up the board", nullptr, false, v.connected && !v.busy)) device.setup(false);
                     if (ImGui::MenuItem("Recalibrate", nullptr, false, v.connected && !v.busy)) device.setup(true);
+                    if (ImGui::MenuItem("Reset USB link", nullptr, false, v.connected && !v.busy && v.usb_reset)) device.reset_usb();
                     ImGui::EndMenu();
                 }
                 if (ImGui::BeginMenu("View")) {

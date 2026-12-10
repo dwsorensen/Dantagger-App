@@ -157,6 +157,11 @@ void Device::post_state() {
     view_.release = dt::release_name(st.design_version);
     view_.capture = dt::describe_capture(st);
     view_.records = dt::describe_records(st, b->compact_mode());
+    view_.stall_record = st.stall.present;
+    view_.usb_reset = st.lvds.timing.usb_reset();
+    view_.stall_text = tdcctl::describe_stalls(st.stall);
+    view_.recovery_text = tdcctl::describe_stall_recovery(st.stall);
+    view_.longest_wait_s = st.stall.max_wait_seconds();
     view_.pulse_width = ((st.gpx.written[1] >> 4U) & 3U) == static_cast<unsigned>(dt::kPulseWidthCombine);
     view_.max_pulse_width_ps = b->max_pulse_width();
     try {
@@ -313,6 +318,22 @@ bool Device::setup(bool force_calibrate) {
         std::string message;
         t->exclusive("board setup", [&] { message = backend_->run_setup(force_calibrate); }, false);
         log(Level::ok, "board set up: " + message);
+    });
+}
+
+bool Device::reset_usb() {
+    return submit("resetting the USB link", [this] {
+        auto t = tagger();
+        std::string message;
+        try {
+            t->exclusive("USB reset", [&] { message = backend_->reset_usb(); }, false);
+        } catch (const std::exception& e) {
+            const bool lost = backend_ && !backend_->usable();
+            log(Level::error, std::string("USB reset: ") + e.what());
+            if (lost) do_disconnect("disconnected: the board could not be reached after the USB reset");
+            return;
+        }
+        log(Level::ok, "USB link reset: " + message);
     });
 }
 

@@ -109,12 +109,33 @@ void board_setup_card(AppContext& ctx) {
     ui::status_dot(ImGui::GetColorU32(v.set_up ? ui::c_ok() : ui::c_warn()), 5);
     ImGui::SameLine(0, 4);
     ImGui::TextUnformatted(v.set_up ? "configured and calibrated" : "not set up (GPX2 not configured, or LVDS not calibrated since power-up)");
+    if (v.stall_record) {
+        ImGui::TextUnformatted("USB link");
+        ImGui::SameLine(110);
+        ImGui::PushTextWrapPos(0);
+        if (v.stall_text.empty())
+            ui::dim_text("no stall since the FPGA was configured (longest wait for the FT601 %.3f ms)", v.longest_wait_s * 1e3);
+        else
+            ImGui::TextColored(ui::c_warn(), "%s", v.stall_text.c_str());
+        if (!v.recovery_text.empty()) ui::dim_text("%s", v.recovery_text.c_str());
+        ImGui::PopTextWrapPos();
+    }
     const bool lock = locked(v) || ctx.dev.tagger() == nullptr;
     if (lock) ImGui::BeginDisabled();
     if (ui::accent_button(v.set_up ? "Set up again (keeps the calibration)" : "Set up the board")) ctx.dev.setup(false);
     ui::probe("setup_button");
     ImGui::SameLine();
     if (ImGui::Button("Recalibrate")) ctx.dev.setup(true);
+    if (v.usb_reset) {
+        ImGui::SameLine();
+        if (ImGui::Button("Reset USB link")) ctx.dev.reset_usb();
+        ui::probe("reset_usb_button");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("TDC firmware release 5: the FPGA resets the FT601 (the board's USB chip) and the app reconnects.\n"
+                              "For a USB link that stopped passing data (\"no response from the FPGA\"), instead of\n"
+                              "replugging the Ft+ cable. The board's settings and calibration are kept. Connecting to a\n"
+                              "board that does not answer at all does this by itself.");
+    }
     if (lock) ImGui::EndDisabled();
     ui::help("Set up = what the Python library does on its first open after power-up: configure the TDC-GPX2 with the "
              "frame policy and calibrate the LVDS sampling point with the test pattern (about 1-2 s) at the LCLKIN rate of "

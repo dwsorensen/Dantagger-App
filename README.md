@@ -202,8 +202,16 @@ When the board stops answering, the message says what reached the PC while
 the app waited, which tells the likely cause:
 
 - **"nothing at all arrived from the board"**: the USB link or the FT601 is
-  not passing data (or the FPGA is not running the TDC image). The FPGA's
-  reset button does not reset the FT601; unplug and replug the Ft+ USB cable.
+  not passing data (or the FPGA is not running the TDC image). With TDC
+  firmware release 5, **Reset USB link** (sidebar, Board menu, TDC page) makes
+  the FPGA reset the FT601 and reconnects, and **Connect** does it by itself
+  when the board answers nothing at all; the board's settings and
+  calibration are kept. With older images (or if that fails) unplug and
+  replug the Ft+ USB cable: the FPGA's reset button does not reset the FT601.
+- **"the USB link stalled ... discarded"** (release 5): the FT601 stopped
+  taking data, the STOP ended the run at once and the data not yet sent was
+  discarded; the message says how much. The TDC page's *USB link* row shows
+  the FPGA's stall record.
 - **"N DATA frames of run ... arrived"**: the FPGA is still streaming and has
   not acted on the command.
 - **"responses to other commands arrived"**: answers are late or out of step.

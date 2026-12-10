@@ -1,6 +1,6 @@
 # Dantagger-App: agent instructions and project record
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
 
 Read this whole file before working here, and keep it current in the same
 change as the work (user instructions, decisions, status, blockers).
@@ -93,6 +93,18 @@ signals are the library's. Remote: `origin` =
   - 2026-12-08: the saved comparator values are applied to the board at the
     start of a measurement, only where they differ (trigger > 0.5 mV,
     hysteresis > 25 ohm off); the connect-time prompt stays.
+- 2026-12-10 (TDC_Firmware): "get going on release 5 ... update Dantagger
+  to support release 5 ... backwards compatible with release 4. Make the
+  necessary changes to ~/dws/Dantagger-App to support this new
+  functionality. Commit and push everything." Done: **Reset USB link**
+  (sidebar, Board menu, TDC page; `Device::reset_usb`, refused while
+  measurements run; disconnects if the board cannot be reached afterwards),
+  a *USB link* row on the TDC page (stall record, release 5 recovery
+  counts), the release-5 name for saved streams; the library's automatic
+  RESET_USB on a silent Connect. Library 0.2.0 required (`MIN_LIBRARY`); app
+  0.2.0.
+- 2026-12-10 (TDC_Firmware): **USB 2.0 must be supported** (the lab PC's
+  FT601 runs at 480 Mb/s): nothing here may treat USB 2 as a fault.
 - Standing rules (both repositories): hardware access is the user's (do not
   load the FPGA; run commands on the board only when asked); commit and push
   only when asked; one heavy job at a time (N95, 4 cores, 7.7 GB, shared
@@ -124,12 +136,12 @@ signals are the library's. Remote: `origin` =
   writes `session.ini` at once; hysteresis slider log-scale in resistance
   (5075 … 75 ohm), snapped to the 257 wiper steps, applied on release.
 
-## Status (2026-12-09)
+## Status (2026-12-10)
 
 | Part | State |
 |---|---|
-| Build | `python3 build.py` against the Dantagger library 0.1.0 (installed into a scratch prefix for the check); no warnings |
-| Self-test | `build/app/dantagger --selftest DIR`: 34 steps PASS 2026-12-09 (same as before the split) |
+| Build | `python3 build.py --dantagger ../Dantagger/build` against the Dantagger library 0.2.0 (2026-12-10; 0.1.0 was checked installed into a scratch prefix); no warnings |
+| Self-test | `build/app/dantagger --selftest DIR`: 36 steps PASS 2026-12-10 (new: step 0 expects "Release 5" and a USB reset offered; step 4 a wedged simulated link cleared by Reset USB link, setup kept; step 5 its screenshot) |
 | Hardware | as before the split (the app's board code is the library's); nothing new run on the board |
 
 ## Open items
@@ -168,3 +180,6 @@ signals are the library's. Remote: `origin` =
 - 2026-12-09: Countrate heralding efficiency on coincidence tiles (instead
   of the accidental estimate) and an averaging-window choice for the tiles
   (default 1 s); user request; merged into `main`, pushed, installed.
+- 2026-12-10: TDC firmware release 5 support: Reset USB link, the TDC page's
+  USB link row, saved-stream release name; library 0.2.0; self-test 36 steps
+  PASS.
