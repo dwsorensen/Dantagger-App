@@ -805,6 +805,12 @@ void build_selftest(SelfTest& t, App& a, app::AppContext*& ctx_ref, GLFWwindow* 
                           want, metric(cr, "coinc_heralding1s1"));
             t.expect(std::fabs(h - want) < 1e-9 * want && h > 0.08 && h < 0.098, buf);
             t.expect(std::fabs(metric(cr, "coinc_heralding1s1") - 0.089) < 0.012, buf);
+            // channel efficiencies from 1+2: Coinc/S2 on channel 1 (~10 %), Coinc/S1 on channel 2 (~8 %)
+            const double e1 = metric(cr, "efficiency1"), e2 = metric(cr, "efficiency2");
+            std::snprintf(buf, sizeof buf, "efficiency 1 (Coinc/S2) %.4f (formula %.4f), efficiency 2 (Coinc/S1) %.4f (formula %.4f)",
+                          e1, r1 / metric(cr, "rate2"), e2, r1 / metric(cr, "rate1"));
+            t.expect(std::fabs(e1 - r1 / metric(cr, "rate2")) < 1e-9 * e1 && std::fabs(e2 - r1 / metric(cr, "rate1")) < 1e-9 * e2 &&
+                         e1 > 0.09 && e1 < 0.11 && e2 > 0.07 && e2 < 0.09, buf);
         }
         return true;
     }, 40);

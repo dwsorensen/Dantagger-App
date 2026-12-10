@@ -13,10 +13,14 @@
 // A coincidence is a tag on one of the chosen channels with a tag on every
 // other chosen channel less than the window before it (the same time
 // included).  The measurement always counts channels 1-4 as well, so each
-// coincidence tile shows the heralding efficiency, coincidence rate /
-// sqrt(rate 1 x rate 2) (the geometric mean of its channels' rates for more
-// than two; user, 2026-12-09), and the metrics / CSV keep the accidental rate
-// its inputs' rates imply.
+// coincidence tile shows the efficiency, coincidence rate / sqrt(S1 x S2)
+// (the geometric mean of its channels' rates for more than two; user,
+// 2026-12-09, captioned "Efficiency (Coinc / sqrt(S1 * S2))" since
+// 2026-12-10), and the metrics / CSV keep the accidental rate its inputs'
+// rates imply.  A channel tile shows its one-sided efficiency (user,
+// 2026-12-10): "Efficiency 1 (Coinc/S2)" on channel 1 and "Efficiency 2
+// (Coinc/S1)" on channel 2, from the first two-channel coincidence that
+// includes the channel (none: no efficiency on the tile).
 
 #include "panels.hpp"
 
@@ -65,6 +69,16 @@ std::string coinc_mult_text(unsigned mask) {   // "1 x 2"
     std::string s;
     for (int c : mask_channels(mask)) s += (s.empty() ? "" : " x ") + std::string(ui::channel_label(c));
     return s;
+}
+
+// The coincidence tile's caption: "Efficiency (Coinc / sqrt(S1 * S2))", the
+// n-th root of the product for more than two channels.
+std::string efficiency_caption(unsigned mask) {
+    const auto chans = mask_channels(mask);
+    std::string prod;
+    for (int c : chans) prod += (prod.empty() ? "S" : " * S") + std::string(ui::channel_label(c));
+    if (chans.size() == 2) return "Efficiency (Coinc / sqrt(" + prod + "))";
+    return "Efficiency (Coinc / (" + prod + ")^(1/" + std::to_string(chans.size()) + "))";
 }
 
 // Coincidence colours: none of them a channel colour (blue, green, amber, violet).
@@ -162,7 +176,8 @@ protected:
         ImGui::PushTextWrapPos(0);
         ui::dim_text("Big number = counts in the averaging window (above the tiles, default 1 s) / time (the "
                      "whole-capture average until that much has been captured; a file shows its whole capture). Coincidence "
-                     "tiles add the heralding efficiency, coincidences / sqrt(rate 1 x rate 2). The CSV export saves counts / capture duration over the whole "
+                     "tiles add the efficiency, coincidences / sqrt(S1 x S2); a channel tile adds its own, coincidences / the other "
+                     "channel's rate (from the first two-channel coincidence with that channel). The CSV export saves counts / capture duration over the whole "
                      "capture (Swabian Countrate.getData). The history below samples the rate "
                      "between two looks at the data (about 10 per second).");
         ImGui::PopTextWrapPos();
@@ -254,7 +269,7 @@ protected:
             ImGui::SameLine();
             ImGui::SetNextItemWidth(80);
             ImGui::Combo("##avg", &avg_, kAvgNames, kAvgCount);
-            ui::help("The rates on the tiles (and the heralding efficiency) are counts in this last stretch of the "
+            ui::help("The rates on the tiles (and the efficiencies) are counts in this last stretch of the "
                      "capture / its length. Until that much has been captured they are the whole-capture average. "
                      "The history plot and the CSV export do not change.");
         }
@@ -289,19 +304,35 @@ protected:
             if (ImGui::IsItemHovered())
                 ImGui::SetTooltip(use_file ? "Average over the file's whole capture"
                                            : "Counts per second over the last %s", kAvgNames[avg_]);
-            if (se.coinc >= 0) {
-                const double h = heralding(se.coinc);
+            auto efficiency_line = [](const std::string& caption, double h) {
                 ImGui::PushFont(ui::fonts.small);
-                ui::dim_text("heralding efficiency");
+                ImGui::PushTextWrapPos(0);
+                ui::dim_text("%s", caption.c_str());
+                ImGui::PopTextWrapPos();
                 ImGui::PopFont();
                 char text[48];
                 if (std::isnan(h)) std::snprintf(text, sizeof text, "—");
                 else std::snprintf(text, sizeof text, "%.3f %%", 100.0 * h);
                 ImGui::TextUnformatted(text);
+            };
+            if (se.coinc >= 0) {
+                const unsigned mask = coinc_[static_cast<std::size_t>(se.coinc)].mask;
+                efficiency_line(efficiency_caption(mask), heralding(se.coinc));
                 if (ImGui::IsItemHovered())
-                    ImGui::SetTooltip("Heralding efficiency: coincidences / sqrt(rate %s), over the same window as the "
+                    ImGui::SetTooltip("Efficiency: coincidences / sqrt(rate %s), over the same window as the "
                                       "rates\n(the geometric mean of the channels' rates for more than two channels).",
-                                      coinc_mult_text(coinc_[static_cast<std::size_t>(se.coinc)].mask).c_str());
+                                      coinc_mult_text(mask).c_str());
+            } else {
+                int other = 0, ci = -1;
+                const double e = channel_efficiency(se.channel, false, &other, &ci);
+                if (ci >= 0) {
+                    const std::string a = ui::channel_label(se.channel), b = ui::channel_label(other);
+                    efficiency_line("Efficiency " + a + " (Coinc/S" + b + ")", e);
+                    if (ImGui::IsItemHovered())
+                        ImGui::SetTooltip("Efficiency of channel %s: coincidences %s / rate of channel %s, over the same "
+                                          "window as the rates.", a.c_str(), coinc_channels_text(coinc_[static_cast<std::size_t>(ci)].mask).c_str(),
+                                          b.c_str());
+                }
             }
             ImGui::PopFont();
             ImGui::EndChild();
@@ -384,6 +415,8 @@ protected:
                 m["rate" + std::to_string(se.channel)] = rate;
                 m["rate1s" + std::to_string(se.channel)] = recent(se.pos);
                 m["counts" + std::to_string(se.channel)] = counts;
+                m["efficiency" + std::to_string(se.channel)] = channel_efficiency(se.channel, true);
+                m["efficiency1s" + std::to_string(se.channel)] = channel_efficiency(se.channel);
             } else {
                 const std::string k = std::to_string(se.coinc + 1);
                 m["coinc_rate" + k] = rate;
@@ -585,6 +618,26 @@ private:
         return heralding_efficiency(c, r);
     }
 
+    // Efficiency of channel ch: coincidences / the other channel's rate, from
+    // the first two-channel coincidence that includes ch, over the averaging
+    // window or (whole) the whole capture.  NaN (and *coinc -1) without one.
+    double channel_efficiency(int ch, bool whole = false, int* other = nullptr, int* coinc = nullptr) const {
+        if (coinc) *coinc = -1;
+        for (std::size_t i = 0; i < coinc_.size(); ++i) {
+            const auto chans = mask_channels(coinc_[i].mask);
+            if (chans.size() != 2 || (chans[0] != ch && chans[1] != ch)) continue;
+            const int o = chans[0] == ch ? chans[1] : chans[0];
+            if (other) *other = o;
+            if (coinc) *coinc = static_cast<int>(i);
+            if (rates_.size() < static_cast<std::size_t>(dt::kNumChannels + static_cast<int>(i) + 1)) return std::nan("");
+            const int pos = dt::kNumChannels + static_cast<int>(i);
+            const double c = whole ? rates_[static_cast<std::size_t>(pos)] : recent(pos);
+            const double s = whole ? rates_[static_cast<std::size_t>(o - 1)] : recent(o - 1);
+            return s > 0 ? c / s : std::nan("");
+        }
+        return std::nan("");
+    }
+
     void release_virtuals() {
         if (virtual_tagger_ && !virtual_tagger_->closed())
             for (const auto& v : virtuals_) virtual_tagger_->engine().remove_virtual(v.get());
@@ -615,7 +668,7 @@ private:
             out << "# coincidence " << se.coinc + 1 << ": channels " << coinc_channels_text(spec.mask) << ", window "
                 << std::llround(spec.window_ps) << " ps (a tag on one channel with a tag on every other less than the "
                 << "window before it, Swabian Coincidence); accidental estimate " << accidental(se.coinc, true)
-                << " /s; heralding efficiency " << heralding(se.coinc, true) << " (coincidences / sqrt(rate "
+                << " /s; efficiency " << heralding(se.coinc, true) << " (coincidences / sqrt(rate "
                 << coinc_mult_text(spec.mask) << "))\n";
         }
         out << "# history: rate between consecutive samples\ncapture_s";

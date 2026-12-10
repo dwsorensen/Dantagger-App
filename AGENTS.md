@@ -57,6 +57,19 @@ signals are the library's. Remote: `origin` =
   `coinc_axis` is no longer read or written). Self-test 34 steps PASS.
   Installed into `~/.local`; branch `countrate-coinc-plot`, merged into
   `main` and pushed (user request).
+- 2026-12-10: Countrate: "Replace [heralding efficiency] with "Efficiency
+  (Coinc / sqrt(S1 * S2))". Then under channel 1 put a similar metric:
+  "Efficiency 1 (Coinc/S2)" ... and for channel 2 put "Efficiency 2
+  (Coinc/S1)" ... Commit, rebuild, and push". Done: coincidence tiles are
+  captioned "Efficiency (Coinc / sqrt(S1 * S2))" (with its own channels;
+  `(S1 * S2 * S3)^(1/3)` for more than two); a channel tile shows
+  "Efficiency c (Coinc/So)" from the **first two-channel coincidence that
+  includes channel c** (o the other channel; e.g. a 1+3 coincidence gives
+  channel 3 "Efficiency 3 (Coinc/S1)"); none, no efficiency on the tile.
+  Same averaging window. Metrics `efficiency<c>` (whole capture) and
+  `efficiency1s<c>` (window); `coinc_heralding*` metric names kept.
+  Self-test 36 steps PASS (new check: efficiency 1 = C/S2 ~10 %,
+  efficiency 2 = C/S1 ~8 %). Committed on `main`, pushed, installed.
 - Carried over from Dantagger (the app's instructions there, still in force):
   - 2026-10-22: the app exposes every measurement type of the library, talks
     to the C++ components directly (no Python); start, configure and stop
@@ -183,3 +196,6 @@ signals are the library's. Remote: `origin` =
 - 2026-12-10: TDC firmware release 5 support: Reset USB link, the TDC page's
   USB link row, saved-stream release name; library 0.2.0; self-test 36 steps
   PASS.
+- 2026-12-10: Countrate efficiencies: coincidence caption "Efficiency (Coinc /
+  sqrt(S1 * S2))"; channel tiles "Efficiency 1 (Coinc/S2)" / "Efficiency 2
+  (Coinc/S1)"; user request; pushed, installed.
