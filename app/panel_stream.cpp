@@ -117,7 +117,8 @@ protected:
                 if (info.have_sidecar) {
                     ui::dim_text("recorded %s · %s · %d + %d-bit frames%s · %.3f s of FPGA time · %s records",
                                  info.start.empty() ? "?" : info.start.c_str(),
-                                 info.design_version == 0x54440005   ? (info.record_format == 2 ? "release 5, compact records" : "release 5")
+                                 info.design_version == 0x54440006   ? (info.record_format == 2 ? "release 6, compact records" : "release 6")
+                                 : info.design_version == 0x54440005 ? (info.record_format == 2 ? "release 5, compact records" : "release 5")
                                  : info.design_version == 0x54440004 ? (info.record_format == 2 ? "release 4, compact records" : "release 4")
                                  : info.design_version == 0x54440003 ? (info.record_format == 2 ? "release 3, compact records" : "release 3")
                                  : info.design_version == 0x54440002 ? "release 2"

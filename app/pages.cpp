@@ -131,7 +131,7 @@ void board_setup_card(AppContext& ctx) {
         if (ImGui::Button("Reset USB link")) ctx.dev.reset_usb();
         ui::probe("reset_usb_button");
         if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("TDC firmware release 5: the FPGA resets the FT601 (the board's USB chip) and the app reconnects.\n"
+            ImGui::SetTooltip("TDC firmware release 5 or 6: the FPGA resets the FT601 (the board's USB chip) and the app reconnects.\n"
                               "For a USB link that stopped passing data (\"no response from the FPGA\"), instead of\n"
                               "replugging the Ft+ cable. The board's settings and calibration are kept. Connecting to a\n"
                               "board that does not answer at all does this by itself.");

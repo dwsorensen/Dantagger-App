@@ -113,7 +113,7 @@ public:
         std::string capture;            // frames, DDR/SDR, LCLKIN, readout limit
         std::string records;            // compact or 64-bit records for runs (release 3)
         // USB link (TDC firmware release 4 and later): the FPGA's stall record
-        // and (release 5) what it did about stalls; RESET_USB available.
+        // and (releases 5 and 6) what it did about stalls; RESET_USB available.
         bool stall_record{false};
         bool usb_reset{false};
         std::string stall_text;         // empty: no stall since the FPGA was configured
@@ -158,9 +158,10 @@ public:
     bool command(const std::string& label, std::function<tdcctl::Response(tdcctl::Session&)> job,
                  bool while_measuring = false);
     bool setup(bool force_calibrate);
-    // Release 5 RESET_USB: the FPGA resets the FT601 (a USB link that stopped
-    // passing data, without replugging the Ft+ cable), then reconnects (as
-    // Reconnect).  A refused reset (measuring, release 4) changes nothing.
+    // Release 5 / 6 RESET_USB: the FPGA resets the FT601 (a USB link that
+    // stopped passing data, without replugging the Ft+ cable), then
+    // reconnects (as Reconnect).  A refused reset (measuring, release 4)
+    // changes nothing.
     bool reset_usb();
     // Pulse-width mode (dt::Tagger::set_pulse_width); running measurements pause and resume.
     bool set_pulse_width(bool on, std::int64_t max_width_ps);

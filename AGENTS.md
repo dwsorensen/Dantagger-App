@@ -1,6 +1,6 @@
 # Dantagger-App: agent instructions and project record
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
 
 Read this whole file before working here, and keep it current in the same
 change as the work (user instructions, decisions, status, blockers).
@@ -115,6 +115,13 @@ signals are the library's. Remote: `origin` =
   - 2026-12-08: the saved comparator values are applied to the board at the
     start of a measurement, only where they differ (trigger > 0.5 mV,
     hysteresis > 25 ohm off); the connect-time prompt stays.
+- 2026-12-11 (TDC_Firmware): **release 6** (release 5 with the FT601 bus at
+  50 MHz; the FT601's FIFO clock must be 50 MHz for it, 66.67 MHz for
+  releases 1-5: "Make sure you note this so it doesn't confuse me going
+  forward"). Done: the link text shows the FT601's FIFO clock (the
+  library's `usb_speed()`), "Release 6 (…, FT601 at 50 MHz)" shown on
+  connect, release-6 name for saved streams, Reset USB link for releases 5
+  and 6. Library 0.3.0 required (`MIN_LIBRARY`); app 0.3.0.
 - 2026-12-10 (TDC_Firmware): "get going on release 5 ... update Dantagger
   to support release 5 ... backwards compatible with release 4. Make the
   necessary changes to ~/dws/Dantagger-App to support this new
@@ -158,12 +165,12 @@ signals are the library's. Remote: `origin` =
   writes `session.ini` at once; hysteresis slider log-scale in resistance
   (5075 … 75 ohm), snapped to the 257 wiper steps, applied on release.
 
-## Status (2026-12-10)
+## Status (2026-12-11)
 
 | Part | State |
 |---|---|
-| Build | `python3 build.py --dantagger ../Dantagger/build` against the Dantagger library 0.2.0 (2026-12-10; 0.1.0 was checked installed into a scratch prefix); no warnings |
-| Self-test | `build/app/dantagger --selftest DIR`: 36 steps PASS 2026-12-10 (step 0 expects "Release 5" and a USB reset offered; step 4 a wedged simulated link cleared by Reset USB link, then reconnected, setup kept; step 5 its screenshot); library 0.2.1 |
+| Build | `python3 build.py --dantagger ../Dantagger/build` against the Dantagger library 0.3.0 (2026-12-11; 0.2.0 on 2026-12-10; 0.1.0 was checked installed into a scratch prefix); no warnings |
+| Self-test | `build/app/dantagger --selftest DIR`: 36 steps PASS 2026-12-11 (step 0 now expects "Release 6" with "50 MHz"); 2026-12-10 (step 0 expects "Release 5" and a USB reset offered; step 4 a wedged simulated link cleared by Reset USB link, then reconnected, setup kept; step 5 its screenshot); library 0.2.1 |
 | Hardware | as before the split (the app's board code is the library's); nothing new run on the board |
 
 ## Open items
@@ -208,3 +215,6 @@ signals are the library's. Remote: `origin` =
 - 2026-12-10: Countrate efficiencies: coincidence caption "Efficiency (Coinc /
   sqrt(S1 * S2))"; channel tiles "Efficiency 1 (Coinc/S2)" / "Efficiency 2
   (Coinc/S1)"; user request; pushed, installed.
+- 2026-12-11: TDC firmware release 6 support (FT601 bus at 50 MHz): the
+  FT601's FIFO clock in the link text, release 6 name, library 0.3.0; app
+  0.3.0; self-test 36 steps PASS.

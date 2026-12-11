@@ -83,7 +83,7 @@ T gl_proc(const char* name) {
     return reinterpret_cast<T>(glfwGetProcAddress(name));
 }
 
-constexpr const char* kAppVersion = "0.2.1";   // Dantagger-App
+constexpr const char* kAppVersion = "0.3.0";   // Dantagger-App
 
 // "app 0.1.0, library 0.1.0" (+ the headers' version when the library loaded is another one).
 std::string versions() {
@@ -363,7 +363,7 @@ void draw_sidebar(App& a, app::AppContext& ctx, float width) {
         if (!v.connected) ImGui::EndDisabled();
         if (v.connected && v.usb_reset && ImGui::Button("Reset USB link", ImVec2(-1, 0))) a.dev.reset_usb();
         if (ImGui::IsItemHovered() && v.connected && v.usb_reset)
-            ImGui::SetTooltip("The FPGA resets the board's USB chip (FT601) and the app reconnects (TDC firmware release 5).\n"
+            ImGui::SetTooltip("The FPGA resets the board's USB chip (FT601) and the app reconnects (TDC firmware release 5 or 6).\n"
                               "For a link that stopped passing data; settings and calibration are kept.");
         if (v.busy) ImGui::EndDisabled();
     }
@@ -620,8 +620,9 @@ void build_selftest(SelfTest& t, App& a, app::AppContext*& ctx_ref, GLFWwindow* 
     step("connect to the simulated FPGA (nothing applied)", [=, &t] {
         if (!(idle() && v().state && t.frames > 5)) return false;
         t.expect(!v().set_up, "a fresh simulated board is not set up");
-        t.expect(v().release.find("Release 5") == 0, "release shown: " + v().release);
-        t.expect(v().usb_reset && v().stall_record && v().stall_text.empty(), "release 5: USB reset offered, no stall");
+        t.expect(v().release.find("Release 6") == 0 && v().release.find("50 MHz") != std::string::npos,
+                 "release shown: " + v().release);
+        t.expect(v().usb_reset && v().stall_record && v().stall_text.empty(), "release 6: USB reset offered, no stall");
         // Opening applied nothing: the comparator still has the power-up codes.
         t.expect(v().state->board.dac_codes[0] == 0, "connect changed no trigger");
         return true;
@@ -651,7 +652,7 @@ void build_selftest(SelfTest& t, App& a, app::AppContext*& ctx_ref, GLFWwindow* 
         if (t.frames == 4) t.shot("01_tdc.png");
         return t.frames > 6;
     });
-    step("a wedged USB link: Reset USB link (release 5 RESET_USB), then reconnected", [=, &a, &t] {
+    step("a wedged USB link: Reset USB link (release 5/6 RESET_USB), then reconnected", [=, &a, &t] {
         auto& fpga = dt::TdcBackend::simulated_fpga();
         static std::uint64_t generation = 0;
         if (t.frames == 1) {

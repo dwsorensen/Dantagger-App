@@ -36,7 +36,7 @@ GLFW = TP / "glfw" / "3.4"
 PFD = TP / "portable-file-dialogs" / "0.1.0"
 APP = sorted((ROOT / "app").glob("*.cpp"))
 WARN = ["-Wall", "-Wextra"]
-MIN_LIBRARY = (0, 2, 0)   # the oldest Dantagger library this app builds against
+MIN_LIBRARY = (0, 3, 0)   # the oldest Dantagger library this app builds against
 
 LIB = {}   # the library: version, include_dirs, lib_dirs, libs, pc (filled by find_library)
 _newest_header = None

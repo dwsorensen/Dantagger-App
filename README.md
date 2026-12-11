@@ -53,7 +53,7 @@ dantagger --serial S             # the board with this FT601 serial (several att
 dantagger --data DIR             # the data folder for saved tag streams and exports
 dantagger --reset-layout         # the default window layout
 dantagger --version              # the app's and the library's versions
-dantagger --selftest DIR         # the app against the simulated FPGA: 34 steps, screenshots in DIR, exit 0 = PASS
+dantagger --selftest DIR         # the app against the simulated FPGA: 36 steps, screenshots in DIR, exit 0 = PASS
 dantagger --snapshot DIR         # the real board: STOP + STATUS only, screenshots of the setup pages
 ```
 
@@ -202,13 +202,15 @@ When the board stops answering, the message says what reached the PC while
 the app waited, which tells the likely cause:
 
 - **"nothing at all arrived from the board"**: the USB link or the FT601 is
-  not passing data (or the FPGA is not running the TDC image). With TDC
-  firmware release 5, **Reset USB link** (sidebar, Board menu, TDC page) makes
+  not passing data (or the FPGA is not running the TDC image, or the FT601's
+  FIFO clock does not match the image: releases 1-5 need 66.67 MHz, release
+  6 needs 50 MHz; the message and the link text name the FT601's clock).
+  With TDC firmware release 5 or 6, **Reset USB link** (sidebar, Board menu, TDC page) makes
   the FPGA reset the FT601 and reconnects, and **Connect** does it by itself
   when the board answers nothing at all; the board's settings and
   calibration are kept. With older images (or if that fails) unplug and
   replug the Ft+ USB cable: the FPGA's reset button does not reset the FT601.
-- **"the USB link stalled ... discarded"** (release 5): the FT601 stopped
+- **"the USB link stalled ... discarded"** (releases 5, 6): the FT601 stopped
   taking data, the STOP ended the run at once and the data not yet sent was
   discarded; the message says how much. The TDC page's *USB link* row shows
   the FPGA's stall record.
