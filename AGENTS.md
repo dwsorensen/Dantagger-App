@@ -1,6 +1,6 @@
 # Dantagger-App: agent instructions and project record
 
-Last updated: 2026-12-11
+Last updated: 2026-12-17
 
 Read this whole file before working here, and keep it current in the same
 change as the work (user instructions, decisions, status, blockers).
@@ -18,6 +18,11 @@ signals are the library's. Remote: `origin` =
 `git@github.com:dwsorensen/Dantagger-App.git` (**public**).
 
 ## User instructions
+
+- 2026-12-17: use the overnight nocancel read pattern by default and keep
+  legacy and stress diagnostics available. App 0.3.1 requires library
+  0.3.7. The library logs the active mode and reports lost DATA frames.
+  Rate and countrate labels account for host loss as well as FPGA drops.
 
 - 2026-12-10: "make the "Reset USB Link" button send the reset command (like
   it does now), then reconnect to the board. Currently I press "Reset" then
@@ -218,3 +223,7 @@ signals are the library's. Remote: `origin` =
 - 2026-12-11: TDC firmware release 6 support (FT601 bus at 50 MHz): the
   FT601's FIFO clock in the link text, release 6 name, library 0.3.0; app
   0.3.0; self-test 36 steps PASS.
+- 2026-12-17: App 0.3.1 requires Dantagger 0.3.7 for the nocancel default.
+  Mark host frame loss in the log and clarify mixed marker counts on the
+  rate bar and Countrate panel. Built against ../Dantagger/build, verified
+  both versions and passed all 36 simulated self-test steps. No board access.

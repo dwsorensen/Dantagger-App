@@ -83,7 +83,7 @@ T gl_proc(const char* name) {
     return reinterpret_cast<T>(glfwGetProcAddress(name));
 }
 
-constexpr const char* kAppVersion = "0.3.0";   // Dantagger-App
+constexpr const char* kAppVersion = "0.3.1";   // Dantagger-App
 
 // "app 0.1.0, library 0.1.0" (+ the headers' version when the library loaded is another one).
 std::string versions() {
@@ -518,15 +518,15 @@ void rate_bar(App& a, app::AppContext& ctx) {
     ImGui::SameLine(0, 10);
     ImGui::BeginGroup();
     ImGui::PushFont(ui::fonts.small);
-    ui::dim_text("dropped by the FPGA");
+    ui::dim_text("loss marker total");
     ImGui::PopFont();
     ImGui::PushFont(ui::fonts.mono);
     ImGui::TextColored(r.dropped > 0 ? ui::c_bad() : (r.active ? ui::c_ok() : ui::c_dim()), "%s · %s total",
                        ui::fmt_rate(r.dropped_hz).c_str(), ui::fmt_count(r.dropped).c_str());
     ImGui::PopFont();
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("Events the FPGA dropped because its FIFO was full (OVERFLOW markers; the FPGA's exact count at "
-                          "the end of each run).\nRates over those intervals are lower bounds.");
+        ImGui::SetTooltip("Includes FPGA FIFO losses (events) and host DATA gaps (records, up to 4095 per marker). "
+                          "See the event log for details.\nRates over those intervals are lower bounds.");
     ImGui::EndGroup();
     ImGui::SameLine();
     const float bw = 110;

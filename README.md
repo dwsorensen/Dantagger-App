@@ -37,6 +37,16 @@ holds the user interface. It needs no Python.
    version, rebuild the app** (C++ has no stable binary interface between
    versions). `python3 build.py --uninstall` removes what `--install` put.
 
+App 0.3.1 requires library 0.3.7 or newer. Launch normally for the lab
+default, four one-frame USB reads without expiry. Check the connection log
+for `read mode nocancel`. A missing DATA frame during acquisition is marked
+and logged with its sequence and record count. The measurement continues.
+The loss indicator includes both missing records and FPGA FIFO drops.
+
+For the [link investigation](https://github.com/dwsorensen/Dantagger/tree/main/docs/investigations/link-stall)
+only, use `DANTAGGER_READ_MODE=legacy dantagger` for the previous read pattern
+or `DANTAGGER_READ_MODE=stress dantagger` for the stress test. Both can freeze.
+
 To build: g++ (C++17) and `libgl-dev libx11-dev libxrandr-dev
 libxinerama-dev libxcursor-dev libxi-dev`. At run time only a desktop with an
 OpenGL driver (X11 or XWayland); the file dialogs use `zenity`. CMake is not

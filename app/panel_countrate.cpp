@@ -371,7 +371,7 @@ protected:
             }
         }
         if (!use_file && ctx.dev.rates().snapshot().dropped > 0)
-            ui::warn_text("The FPGA dropped events in this session (see the rate bar): rates over those intervals are "
+            ui::warn_text("Data was lost in this session. See the event log for details. Rates over those intervals are "
                           "lower bounds.");
 
         // ---- history ----

@@ -64,7 +64,7 @@ void Device::log(Level level, const std::string& text) {
 
 std::vector<LogLine> Device::take_log() {
     if (auto t = tagger()) {
-        for (auto& [kind, text] : t->log().take()) log(kind == "overflow" || kind == "device" ? Level::error : Level::warn, text);
+        for (auto& [kind, text] : t->log().take()) log(kind == "overflow" || kind == "lost_frames" || kind == "device" ? Level::error : Level::warn, text);
     }
     std::lock_guard<std::mutex> lock(mutex_);
     std::vector<LogLine> out;
